@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 from gateway.config import Platform
+from gateway.platforms.base import _reply_anchor_for_event
 from gateway.platforms.event import MessageEvent, MessageType
 from gateway.session import SessionSource
 from plugins.platforms.telegram.telegram_albums import RecentAlbumItems
@@ -127,3 +128,16 @@ def test_recent_album_items_expire_and_cap():
     assert items.siblings("-100", "g") == []
     assert items.is_triggered("-100", "g") is False
 
+
+
+def _forum_event(chat_type="group"):
+    source = SessionSource(
+        platform=Platform.TELEGRAM, chat_id="-100", chat_type=chat_type, thread_id="18", user_id="1")
+    return MessageEvent(text="oi", message_type=MessageType.TEXT, source=source, message_id="334")
+
+
+def test_forum_topic_reply_anchor_is_opt_in(monkeypatch):
+    monkeypatch.delenv("TELEGRAM_FORUM_REPLY_TO_TRIGGER", raising=False)
+    assert _reply_anchor_for_event(_forum_event()) is None
+    monkeypatch.setenv("TELEGRAM_FORUM_REPLY_TO_TRIGGER", "true")
+    assert _reply_anchor_for_event(_forum_event()) == "334"

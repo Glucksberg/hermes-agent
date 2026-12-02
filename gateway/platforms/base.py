@@ -25,7 +25,7 @@ from gateway.platforms.base_media_flags import pad_inline_flags
 from gateway.platforms.base_kanban_media import _kanban_attachment_roots, _kanban_board_db_paths
 from gateway.runtime_footer import footer_onto_photo_caption, send_footer_unless_captioned
 from gateway.platforms.session_model import _SessionModelSettingsMixin
-from utils import normalize_proxy_url, unlink_files_older_than
+from utils import env_var_enabled, normalize_proxy_url, unlink_files_older_than
 from agent.file_safety import is_project_env_basename
 from agent.i18n import t
 from agent.retry_utils import jittered_backoff
@@ -178,6 +178,10 @@ def _reply_anchor_for_event(event) -> str | None:
         # Forum topics route by topic metadata (no reply); DM-topic lanes reply to the triggering
         # message — replying to the topic seed/anchor can render outside the active lane.
         if getattr(source, "chat_type", None) != "dm":
+            # Opt-in: quote the triggering message so clients don't render the topic-creation
+            # service message as the implicit reply target (message_thread_id still routes it).
+            if env_var_enabled("TELEGRAM_FORUM_REPLY_TO_TRIGGER"):
+                return getattr(event, "message_id", None)
             return None
         return getattr(event, "message_id", None) or getattr(event, "reply_to_message_id", None)
     anchored = thread_id and getattr(event, "reply_to_message_id", None) and _registered_trait(platform, "thread_reply_anchor", False)
